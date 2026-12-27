@@ -122,25 +122,38 @@ runs:
       run: (! ./firestarr test/output/bad_projection 2023-10-03 58.81228184403946 -122.9117103995713 12:00 --ffmc 93.52 --dmc 18 --dc 409 --apcp_prev 0 --log logfile.txt --no-probability --deterministic -v -i -s --raster-root test/input/bad_projection --perim test/input/bad_projection/perim.tif --wx test/input/bad_projection/wx.csv --output_date_offsets "[1,2,3]" --tz -7)
       shell: bash
 
-    - name: Upload test outputs
-      uses: actions/upload-artifact@v7
-      with:
-        name: test-outputs-firestarr-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}
-        path: test/output/reference
-        archive: true
-        compression-level: 9
-        retention-days: 30
-
-    # Rename the archive before uploading it without re-archiving.
+    # Rename the archive so its name identifies this matrix entry.
     - name: Name release archive
       run: cmake -E rename "build/firestarr${{ case( steps.platform.outputs.os == 'windows', '.zip', '.tar.gz' ) }}" "build/firestarr-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}${{ case( steps.platform.outputs.os == 'windows', '.zip', '.tar.gz' ) }}"
       shell: ${{ steps.platform.outputs.os == 'windows' && 'pwsh' || 'bash' }}
 
-    - name: Upload release archive
+    - name: Validate build outputs
+      if: ${{ inputs.variant == 'Release' }}
+      run: |
+        test -d test/output/reference || { echo "Missing test outputs" >&2; exit 1; }
+        test -n "$(find test/output/reference -type f -print -quit)" || { echo "No test output files found" >&2; exit 1; }
+        test -f "build/firestarr-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}${{ case( steps.platform.outputs.os == 'windows', '.zip', '.tar.gz' ) }}" || { echo "Missing release archive" >&2; exit 1; }
+      shell: bash
+
+    - name: Upload build outputs
       if: ${{ inputs.variant == 'Release' }}
       uses: actions/upload-artifact@v7
       with:
-        name: release-archive-firestarr-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}
-        path: build/firestarr-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}${{ case( steps.platform.outputs.os == 'windows', '.zip', '.tar.gz' ) }}
-        archive: false
+        name: firestarr-output-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}
+        path: |
+          test/output/reference
+          build/firestarr-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}${{ case( steps.platform.outputs.os == 'windows', '.zip', '.tar.gz' ) }}
+        archive: true
+        compression-level: 9
+        if-no-files-found: error
+        retention-days: 30
+
+    - name: Upload test outputs
+      if: ${{ inputs.variant != 'Release' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: firestarr-output-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}
+        path: test/output/reference
+        archive: true
+        compression-level: 9
         retention-days: 30
