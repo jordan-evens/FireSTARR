@@ -27,6 +27,7 @@ RUN apt-get update --fix-missing \
 
 
 FROM gcc-cmake-with-user AS firestarr-dev
+ARG ACTIONLINT_VERSION=1.7.11
 ARG USERNAME
 ARG VERSION
 ENV VERSION=${VERSION}
@@ -35,9 +36,14 @@ RUN apt-get update --fix-missing \
   git time nano less psmisc man bc tmux \
   google-perftools libgoogle-perftools-dev golang-github-google-pprof-dev \
   ssh \
+  python3 python3-pip jq shellcheck python-is-python3 gh \
   cmake linux-libc-dev curl zip unzip tar ninja-build \
   gdb valgrind libdwarf-dev libelf-dev libdw-dev linux-perf \
   cmake gcc g++ make clang-tools clang-tidy clang-format
+RUN set -eux; \
+    arch="$(dpkg --print-architecture)"; \
+    curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_${arch}.tar.gz" \
+      | tar -xz -C /usr/local/bin -f - actionlint
 RUN git config --global core.editor "nano"
 RUN git config --global core.autocrlf false
 WORKDIR /appl/firestarr
