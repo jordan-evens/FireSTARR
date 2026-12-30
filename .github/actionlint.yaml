@@ -1,0 +1,5 @@
+paths:
+  .github/workflows/cmake-test.yml:
+    ignore:
+      # actionlint does not yet recognize GitHub Actions' concurrency queue.
+      - 'unexpected key "queue" for "concurrency" section\.'

@@ -10,7 +10,7 @@ on:
     types: [published]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.sha }}
+  group: ${{ github.workflow }}${{ github.event.pull_request.number }}-${{ github.sha }}
   queue: max
 
 jobs:
@@ -163,5 +163,5 @@ jobs:
           chmod +x ${{ github.workspace }}/compare
           cd ${{ github.workspace }}/compare
           . ${{ github.workspace }}/repo/cmp_outputs.sh
-          ls -lh *.diff
-          [[ "$(cat *.diff | wc -l)" -eq "0" ]] && echo "Comparison worked"
+          ls -lh -- *.diff
+          [[ "$(cat -- *.diff | wc -l)" -eq "0" ]] && echo "Comparison worked"
