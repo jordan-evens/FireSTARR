@@ -14,26 +14,31 @@ concurrency:
   queue: max
 
 jobs:
+  check-artifacts:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      build: ${{ steps.matrix.outputs.build }}
+      has-build: ${{ steps.matrix.outputs.has-build }}
+      macos: ${{ steps.matrix.outputs.macos }}
+      has-macos: ${{ steps.matrix.outputs.has-macos }}
+      artifacts: ${{ steps.matrix.outputs.artifacts }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: matrix
+        run: bash .github/scripts/cmake-artifact-matrix.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   cmake-test:
+    needs: check-artifacts
+    if: ${{ needs.check-artifacts.outputs.has-build == 'true' }}
     runs-on: ${{ matrix.os }}-${{ matrix.os-version }}${{ case( matrix.os != 'macos' && matrix.target-cpu == 'arm64', '-arm', '' ) }}
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu]
-        compiler: [clang++, g++]
-        target-cpu: [arm64, x64]
-        variant: [Release]
-        include:
-          # HACK: latest doesn't work with -arm
-          - os: ubuntu
-            os-version: 24.04
-            platform: linux
-          - os: windows
-            compiler: cl
-            target-cpu: x64
-            os-version: 2025-vs2026
-            platform: windows
-            variant: Release
+      matrix: ${{ fromJSON(needs.check-artifacts.outputs.build) }}
     steps:
     - uses: actions/checkout@v6
       with:
@@ -50,13 +55,13 @@ jobs:
         variant: ${{ matrix.variant }}
 
   cmake-test-macos:
+    needs: check-artifacts
+    if: ${{ needs.check-artifacts.outputs.has-macos == 'true' }}
     runs-on: macos-26
     continue-on-error: true
     strategy:
       fail-fast: false
-      matrix:
-        compiler: [clang++, g++]
-        variant: [Release]
+      matrix: ${{ fromJSON(needs.check-artifacts.outputs.macos) }}
     steps:
     - uses: actions/checkout@v6
       with:
@@ -73,10 +78,11 @@ jobs:
         variant: ${{ matrix.variant }}
 
   build-release:
-    if: ${{ always() && needs.cmake-test.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || contains('["main", "dev", "unstable"]', github.ref_name)) }}
-    needs: [cmake-test, cmake-test-macos]
+    if: ${{ always() && needs.check-artifacts.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.cmake-test.result) && (startsWith(github.ref, 'refs/tags/v') || contains('["main", "dev", "unstable"]', github.ref_name)) }}
+    needs: [check-artifacts, cmake-test, cmake-test-macos]
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     env:
       # if '-' in tag then it's -alpha or similar
@@ -100,9 +106,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v8
-        with:
-          pattern: firestarr-output-*
+        run: bash .github/scripts/cmake-download-artifacts.sh "$GITHUB_WORKSPACE"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACTS: ${{ needs.check-artifacts.outputs.artifacts }}
 
       - name: List artifacts
         run: |
@@ -126,10 +133,11 @@ jobs:
             ./firestarr-output-*/build/firestarr-*.zip
 
   compare:
-    needs: [cmake-test, cmake-test-macos]
-    if: ${{ always() && needs.cmake-test.result == 'success' }}
+    needs: [check-artifacts, cmake-test, cmake-test-macos]
+    if: ${{ always() && needs.check-artifacts.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.cmake-test.result) }}
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     env:
       # if '-' in tag then it's -alpha or similar
@@ -147,10 +155,10 @@ jobs:
           submodules: true
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v8
-        with:
-          pattern: firestarr-output-*
-          path: ${{ github.workspace }}/compare
+        run: bash .github/scripts/cmake-download-artifacts.sh "$GITHUB_WORKSPACE/compare"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACTS: ${{ needs.check-artifacts.outputs.artifacts }}
 
       - name: List artifacts
         run: |

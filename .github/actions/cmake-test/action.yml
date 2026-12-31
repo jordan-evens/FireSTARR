@@ -139,7 +139,7 @@ runs:
       if: ${{ inputs.variant == 'Release' }}
       uses: actions/upload-artifact@v7
       with:
-        name: firestarr-output-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}
+        name: firestarr-output-${{ github.sha }}-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}
         path: |
           test/output/reference
           build/firestarr-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}${{ case( steps.platform.outputs.os == 'windows', '.zip', '.tar.gz' ) }}
@@ -152,7 +152,7 @@ runs:
       if: ${{ inputs.variant != 'Release' }}
       uses: actions/upload-artifact@v7
       with:
-        name: firestarr-output-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}
+        name: firestarr-output-${{ github.sha }}-${{ steps.platform.outputs.os }}-${{ inputs.target_cpu }}-${{ steps.compiler.outputs.target_compiler }}-${{ inputs.variant }}
         path: test/output/reference
         archive: true
         compression-level: 9
